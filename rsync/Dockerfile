@@ -1,13 +1,15 @@
-ARG BUILD_FROM
-FROM $BUILD_FROM AS RUNNING
+FROM ghcr.io/home-assistant/base-python:3.14-alpine3.24
 
-RUN apk update && \
-    apk add --no-cache \
-		'rsync=3.4.0-r0' \
-		'openssh-client-default=9.3_p2-r3' \
-		'coreutils=9.3-r2'
+RUN apk add --no-cache rsync openssh-client-default
 
+COPY app /app/app
+COPY static /app/static
 COPY root /
+WORKDIR /app
+ENV PYTHONPATH=/app PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN chmod a+x /run.sh
-ENTRYPOINT [ "/run.sh" ]
+
+LABEL io.hass.type="app" io.hass.arch="aarch64|amd64"
+
+CMD ["/run.sh"]
 

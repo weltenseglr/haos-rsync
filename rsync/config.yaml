@@ -1,48 +1,55 @@
-name: rsync
-version: dev
+name: Guided rsync
+version: 0.1.0
 slug: rsync
-description: Sync folders to a remote machine via ssh and rsync.
-url: https://github.com/Poeschl-HomeAssistant-Addons/rsync
+description: Secure rsync transfers between Home Assistant, SSH remotes, and mounted local storage.
+url: https://github.com/weltenseglr/haos-rsync
 arch:
-  - armhf
-  - armv7
   - aarch64
   - amd64
-  - i386
-homeassistant: 2023.12.1
-boot: manual
+boot: auto
 init: false
-image: ghcr.io/poeschl-homeassistant-addons/rsync-{arch}
-ports: {}
-ports_description: {}
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:folder-sync
 map:
   - type: share
     read_only: false
   - type: homeassistant_config
+    path: /config
     read_only: false
   - type: backup
     read_only: false
-  - type: addons
-    read_only: false
-  - type: ssl
-    read_only: false
   - type: media
     read_only: false
+  - type: ssl
+    read_only: true
+options:
+  roots:
+    - id: config
+      label: Home Assistant configuration
+      path: /config
+    - id: share
+      label: Shared files
+      path: /share
+    - id: backup
+      label: Backups
+      path: /backup
+    - id: media
+      label: Media and mounted drives
+      path: /media
+  folders: []
 schema:
-  private_key_file: match(^/ssl/.+)
-  username: str
+  roots:
+    - id: str
+      label: str
+      path: str
+  # Optional compatibility fields let Supervisor validate settings from the previous release.
+  private_key_file: "match(^/ssl/.+)?"
+  username: str?
+  remote_host: str?
+  remote_port: port?
   folders:
     - local: str
       remote: str
       options: str?
-      direction: match(^pull$|^push$)?  # 'push' (local to remote) ou 'pull' (remote to local)
-  remote_host: str
-  remote_port: port?
-options:
-  private_key_file: /ssl/rsync/id_rsa
-  username: user
-  folders:
-    - local: /config
-      remote: /home/user
-      direction: push  # default, push local to remote
-  remote_host: ""
+      direction: "match(^pull$|^push$)?"

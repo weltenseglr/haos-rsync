@@ -1,0 +1,32 @@
+name: Python tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install development checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-server rsync
+          python -m pip install -r requirements-dev.txt
+      - name: Check formatting and lint
+        run: |
+          python -m ruff format --check rsync/app tests
+          python -m ruff check rsync/app tests
+      - name: Check strict typing
+        run: python -m mypy --strict rsync/app
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Check browser JavaScript syntax
+        run: node --check rsync/static/app.js

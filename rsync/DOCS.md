@@ -1,66 +1,37 @@
-## Precondition
+# Guided rsync
 
-Make sure to have `rsync` installed on the remote machine. In case the addon gives you an `bash: rsync: command not found` in the logs `rsync` is missing there.
+Guided rsync provides a Home Assistant ingress interface for managing SSH remotes and file transfers. The remote must have `rsync` and an SSH server installed.
 
-## Key files
+## Add a remote
 
-The addon generates its own key files when no file is found at the specified location. If you use your own key make sure it is passwordless.
+Open the app and choose **Add remote**. Enter a name, host, port, and account name. The app creates a separate Ed25519 SSH authentication key for the remote and shows its public key. Copy that public key into the remote account's `~/.ssh/authorized_keys` or the equivalent SSH management screen.
 
-## Config
+The wizard then shows the remote host-key fingerprint. Compare it with a fingerprint obtained through a trusted channel, such as the remote's local console or its administrator. Confirm it only after it matches. The app pins that host key and refuses changed keys until you review the new fingerprint.
 
-Example config:
+Generated keys are recommended. The advanced import accepts an unencrypted OpenSSH-compatible private key. A private key is a credential: someone who obtains it may be able to access the remote. Do not paste a key unless you understand its source and have permission to use it. See [GitLab's SSH key guidance](https://docs.gitlab.com/user/ssh/).
 
-```yaml
-private_key_file: /ssl/rsync/id_rsa
-username: user
-folders:
-  - local: /config
-    remote: /home/user/config-target
-    direction: push
-  - local: /media/playlists
-    remote: /home/user/cool-playlists
-    options: '--archive --recursive --compress'
-    direction: pull
-remote_host: ''
+SSH authentication keys are classical Ed25519 keys for compatibility. The app requires hybrid post-quantum SSH key exchange by default and checks the negotiated algorithm during connection testing. The remote SSH server must support a hybrid algorithm. You can explicitly allow classical key exchange for an individual remote if you accept the weaker transport protection.
 
-```
+## Transfers
 
-### `private_key_file`
+Create a transfer by choosing a source and destination. The app supports remote-to-local, local-to-remote, local-to-local, and remote-to-remote transfers. Remote paths are entered as text. Local paths may be typed relative to an allowed root or selected in the folder browser.
 
-The private key for the authentification on the remote machine. It specifies also the location of the generated key-pair if no key file is found.
-The location of the file is fixed to the `/ssl` volume.
+Local folders are limited to the configured roots: `/config`, `/share`, `/backup`, and `/media`. USB storage must already be mounted by Home Assistant and visible under one of those roots. The app does not mount arbitrary block devices.
 
-### `username`
+Remote-to-remote transfers relay through temporary storage in the app's `/data` directory. They use both remotes' separate SSH identities and clean up temporary files after completion or a detected transfer failure. Set a per-transfer staging limit from 64 MB to 65,536 MB (4,096 MB by default). Before staging, the app estimates bytes and file count and checks available space and inodes. During staging it monitors the temporary tree and stops rsync if its configured byte or inode ceiling is exceeded, with a 512 MB free-space reserve. This software quota is polled every 50 ms while rsync is writing and can briefly overshoot due to in-flight writes; it is not a kernel-enforced filesystem quota. Data passes through the Home Assistant host.
 
-The username for the user on the remote machine the key is accepted.
+Transfers do not delete destination files by default. Review the dry-run preview before running a transfer. Destination mirroring must be explicitly enabled and confirmed when editing the transfer.
 
-### `folders`
+## Scheduling
 
-The list of folders you want to sync with the remote machine.
+Transfers can run manually or on a schedule. Choose a preset or enter a five-field cron expression (`minute hour day month weekday`), for example `0 2 * * *` for 02:00 every day. The schedule defaults to the Home Assistant system timezone (`TZ`) and can be changed per transfer; the UI previews upcoming run times. A transfer does not start again while an earlier run of the same transfer is active. Recent activity shows transfer phase and percentage progress, then the final result.
 
-### `folders` - `local`
+## Credentials and backups
 
-The local folder for rsync.
+Private keys are stored in the app's private `/data` directory with restrictive file permissions. The app has no separate vault in this version. App backups may include the private keys; protect exported backups accordingly. Each remote can use a separate key, and rotation keeps the old key active until you confirm the replacement public key is installed. **Export private key** downloads a credential file after a confirmation prompt. Treat it like a password and keep it in an encrypted password manager or backup.
 
-### `folders` - `remote`
+The app ships with a custom AppArmor profile. It allows the app to run its Python, SSH, and rsync processes, access its own data, and read and write the explicitly mapped Home Assistant roots. The app needs write access to these roots because a transfer can target any configured root.
 
-The remote folder for rsync
+## Updating from the original app
 
-### `folders` - `options` (optional)
-
-Use your own options for rsync. This string is replacing the default one and get directly to rsync. The default is `--archive --recursive --compress --delete --prune-empty-dirs`.
-
-### `folders` - `direction` (optional)
-
-Specify the direction of synchronization for each folder:
-
-- `push`: Copy from Home Assistant to the remote machine (default)
-- `pull`: Copy from the remote machine to Home Assistant
-
-### `remote_host`
-
-The ip or host of the remote machine you want to connect to.
-
-### `remote_port` (optional)
-
-The ssh port on the remote machine. If not set the default `22` is assumed.
+The first start imports the original app's single remote and folder jobs when its previous options are still available. You must verify and pin the remote host fingerprint before the imported jobs can run. Legacy delete behavior is disabled during import. Review the imported transfers, set schedules if needed, and explicitly enable destination mirroring only after checking the preview.

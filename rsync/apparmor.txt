@@ -1,0 +1,50 @@
+#include <tunables/global>
+
+profile rsync flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+
+  signal (send, receive) set=(kill,term,int,hup,cont),
+
+  # Container startup and installed command line tools.
+  /init ix,
+  /run.sh rix,
+  /app/** r,
+  /bin/** ix,
+  /usr/bin/** ix,
+  /usr/local/bin/** ix,
+  /lib/** mr,
+  /usr/lib/** mr,
+  /usr/local/lib/** mr,
+  /etc/** r,
+  /proc/** r,
+  /sys/** r,
+  /run/{s6,s6-rc*,service}/** ix,
+  /package/** ix,
+  /command/** ix,
+  /etc/services.d/** rwix,
+  /etc/cont-init.d/** rwix,
+  /etc/cont-finish.d/** rwix,
+  /etc/s6-overlay/** rwix,
+  /run/{,**} rwk,
+  /tmp/** rwk,
+  /dev/null rw,
+  /dev/tty rw,
+  /dev/urandom r,
+  /dev/random r,
+
+  # Persistent settings, SSH identities, and relay staging.
+  /data/** rw,
+  # Read-only migration of the previous app's configured key.
+  /ssl/** r,
+
+  # The explicitly mapped Home Assistant storage roots.
+  /config/** rw,
+  /share/** rw,
+  /backup/** rw,
+  /media/** rw,
+}

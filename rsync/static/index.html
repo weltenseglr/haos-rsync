@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guided rsync</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <div id="migration-notices"></div>
+    <header>
+      <div><p class="eyebrow">HOME ASSISTANT</p><h1>Guided rsync</h1><p class="intro">Move and sync files between Home Assistant, your remotes, and mounted drives.</p></div>
+      <button id="add-remote-open" class="primary">Add remote</button>
+    </header>
+    <section aria-labelledby="remotes-heading">
+      <div class="section-title"><h2 id="remotes-heading">Remotes</h2><span id="remote-count" class="muted"></span></div>
+      <div id="remotes" class="cards"></div>
+      <p id="remote-empty" class="empty">No remotes yet. Add one to connect a NAS or another computer.</p>
+    </section>
+    <section aria-labelledby="jobs-heading">
+      <div class="section-title"><h2 id="jobs-heading">Transfers</h2><button id="add-job-open">New transfer</button></div>
+      <div id="jobs" class="cards"></div>
+      <p id="job-empty" class="empty">Create a transfer to copy files between two locations.</p>
+    </section>
+    <section aria-labelledby="history-heading">
+      <h2 id="history-heading">Recent activity</h2>
+      <div id="runs" class="activity"></div>
+    </section>
+    <p id="notice" role="status" class="notice" hidden></p>
+  </main>
+
+  <dialog id="remote-dialog">
+    <form id="remote-form">
+      <input type="hidden" name="id">
+      <div class="dialog-head"><div><p class="eyebrow">REMOTE SETUP</p><h2>Connect a remote</h2><p class="muted">We’ll create a key, then help you add its public half to your remote.</p></div><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <label>Name<input name="name" required maxlength="100" placeholder="My NAS"></label>
+      <div class="grid two"><label>Host or IP<input name="host" required placeholder="nas.local"></label><label>SSH port<input name="port" type="number" min="1" max="65535" value="22" required></label></div>
+      <label>Remote username<input name="username" required placeholder="backup-user" autocomplete="off"></label>
+      <details class="advanced"><summary>Use an existing private key (advanced)</summary>
+        <p class="warning">Generated keys are recommended. A private key is a credential: anyone who gets it may be able to access the remote. Paste it only if you understand where it came from and have permission to use it. <a href="https://docs.gitlab.com/user/ssh/" target="_blank" rel="noopener">GitLab explains why private keys must stay protected</a>.</p>
+        <label>Unencrypted private key<textarea name="private_key" rows="7" spellcheck="false" autocomplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label>
+        <p class="muted">This import currently accepts unencrypted OpenSSH-compatible keys. If your key has a passphrase, generate a dedicated key in this app instead.</p>
+      </details>
+      <button type="submit" class="primary">Create remote and key</button>
+      <div id="remote-next" class="next-step" hidden></div>
+    </form>
+  </dialog>
+
+  <dialog id="job-dialog">
+    <form id="job-form">
+      <div class="dialog-head"><div><p class="eyebrow">TRANSFER SETUP</p><h2 id="job-dialog-title">New transfer</h2></div><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <input type="hidden" name="id">
+      <label>Transfer name<input name="name" required maxlength="100" placeholder="Back up Home Assistant"></label>
+      <div class="grid two">
+        <fieldset><legend>From</legend><label>Location type<select name="source-kind"><option value="local">Home Assistant or drive</option><option value="remote">Remote</option></select></label><div class="endpoint-fields" data-endpoint="source"></div></fieldset>
+        <fieldset><legend>To</legend><label>Location type<select name="destination-kind"><option value="remote">Remote</option><option value="local">Home Assistant or drive</option></select></label><div class="endpoint-fields" data-endpoint="destination"></div></fieldset>
+      </div>
+      <label id="relay-limit-wrap" hidden>Remote relay storage limit (MB)<input name="relay_limit_mb" type="number" min="64" max="65536" step="64" value="4096"><span class="muted">The transfer stops if its temporary Home Assistant staging area reaches this limit.</span></label>
+      <details><summary>Schedule</summary>
+        <label class="inline"><input type="checkbox" name="schedule-enabled"> Run automatically</label>
+        <label>Schedule preset<select name="preset"><option value="">Choose a preset or enter cron</option><option value="0 2 * * *">Every day at 02:00</option><option value="0 */6 * * *">Every 6 hours</option><option value="0 3 * * 0">Every Sunday at 03:00</option><option value="0 2 1 * *">First day of each month at 02:00</option><option value="custom">Advanced cron expression</option></select></label>
+        <label>Advanced cron<input name="schedule" placeholder="minute hour day month weekday" autocomplete="off"></label>
+        <label>Timezone<input name="timezone" value="UTC" placeholder="Europe/Berlin"></label>
+        <button type="button" id="preview-schedule">Preview next runs</button><ul id="schedule-preview"></ul>
+      </details>
+      <details><summary>Safety and options</summary>
+        <label class="inline"><input type="checkbox" name="delete"> Mirror destination (delete files there that are absent at source)</label>
+        <label class="inline" id="delete-confirm-wrap" hidden><input type="checkbox" name="confirm_delete"> I understand the destination may lose files</label>
+        <label>Rsync options (space separated)<input name="options" value="-a --human-readable --partial"></label>
+        <p class="muted">A preview runs first. Remote-to-remote previews and transfers temporarily stage source data in Home Assistant app storage and check available space before copying.</p>
+      </details>
+      <button type="submit" class="primary">Save transfer</button>
+    </form>
+  </dialog>
+
+  <dialog id="path-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">LOCAL PATH</p><h2>Choose a folder</h2></div><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+    <label>Allowed location<select id="path-root"></select></label>
+    <div class="breadcrumb" id="path-current"></div>
+    <ul class="path-list" id="path-list"></ul>
+    <button id="path-use" type="button" class="primary">Use this folder</button>
+  </dialog>
+  <dialog id="preview-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">DRY RUN</p><h2>Transfer preview</h2></div><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+    <pre id="preview-output" class="preview-output"></pre>
+  </dialog>
+</body>
+</html>
