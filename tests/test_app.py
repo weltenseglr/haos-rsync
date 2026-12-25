@@ -610,6 +610,7 @@ def test_custom_apparmor_profile_and_mapped_roots_exist() -> None:
     assert "profile rsync" in profile
     for root in (
         "/run.sh rix",
+        "/app/ r",
         "/app/** r",
         "/init rix",
         "/package/** rix",

@@ -13,6 +13,7 @@ profile rsync flags=(attach_disconnected,mediate_deleted) {
   # Container startup and installed command line tools.
   /init rix,
   /run.sh rix,
+  /app/ r,
   /app/** r,
   /bin/** ix,
   /usr/bin/** ix,
