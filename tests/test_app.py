@@ -612,6 +612,7 @@ def test_custom_apparmor_profile_and_mapped_roots_exist() -> None:
         "/run.sh rix",
         "/app/** r",
         "/init rix",
+        "/package/** rix",
         "/data/**",
         "/ssl/**",
         "/config/**",

@@ -1,5 +1,5 @@
 name: Guided rsync
-version: 0.1.1
+version: 0.1.2
 slug: rsync
 description: Secure rsync transfers between Home Assistant, SSH remotes, and mounted local storage.
 url: https://github.com/weltenseglr/haos-rsync
