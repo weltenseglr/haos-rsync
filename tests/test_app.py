@@ -615,11 +615,17 @@ def test_custom_apparmor_profile_and_mapped_roots_exist() -> None:
         "/init rix",
         "/package/** rix",
         "/data/**",
+        "/data/ rw",
         "/ssl/**",
+        "/ssl/ r",
         "/config/**",
+        "/config/ rw",
         "/share/**",
+        "/share/ rw",
         "/backup/**",
+        "/backup/ rw",
         "/media/**",
+        "/media/ rw",
     ):
         assert root in profile
     assert "ingress: true" in config

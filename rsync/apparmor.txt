@@ -39,13 +39,19 @@ profile rsync flags=(attach_disconnected,mediate_deleted) {
   /dev/random r,
 
   # Persistent settings, SSH identities, and relay staging.
+  /data/ rw,
   /data/** rw,
   # Read-only migration of the previous app's configured key.
+  /ssl/ r,
   /ssl/** r,
 
   # The explicitly mapped Home Assistant storage roots.
+  /config/ rw,
   /config/** rw,
+  /share/ rw,
   /share/** rw,
+  /backup/ rw,
   /backup/** rw,
+  /media/ rw,
   /media/** rw,
 }
